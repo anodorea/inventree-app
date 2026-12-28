@@ -14,6 +14,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout code
@@ -59,3 +61,19 @@ jobs:
         with:
           name: InvenTree-App-Debug
           path: build/app/outputs/flutter-apk/app-debug.apk
+
+      - name: Generate Release Tag
+        id: version
+        if: github.event_name != 'pull_request'
+        run: |
+          APP_VER=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d'+' -f1 | tr -d '\r')
+          if [ -z "$APP_VER" ]; then APP_VER=$(date +'%Y.%m.%d'); fi
+          echo "tag=v${APP_VER}.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: "InvenTree ${{ steps.version.outputs.tag }}"
+          files: build/app/outputs/flutter-apk/app-debug.apk
